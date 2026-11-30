@@ -64,6 +64,13 @@ st.markdown("""
 
   html, body { overflow-x: hidden; }
   .block-container { padding-top: 1.2rem; }
+    /* Sube todo: oculta los bloques vacíos que solo contienen estilos */
+  [data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"] > style:only-child),
+  [data-testid="stElementContainer"]:has([data-testid="stMarkdownContainer"] > p:only-child > style:only-child) {
+      display: none !important;
+  }
+  [data-testid="stMainBlockContainer"] { padding-top: 2.5rem !important; }
+  [data-testid="stMainBlockContainer"] h1 { padding-top: 0 !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -89,16 +96,25 @@ if not st.session_state.entrado:
           [data-testid="stAppViewContainer"],
           [data-testid="stMain"] { background: transparent !important; }
 
-          .video-fondo {
-    position: fixed; inset: 0; width: 100vw; height: 100vh;
-    object-fit: cover; z-index: -1;
-    animation: velo_entrada 2.5s ease-out both;
-    will-change: opacity, filter, transform;
-}
-          .velo {
-              position: fixed; inset: 0; z-index: -1; pointer-events: none;
-              background: linear-gradient(90deg, rgba(0,0,0,.9) 0%,
-                          rgba(0,0,0,.10) 65%, rgba(0,0,0,0) 70%);
+          .fondo-portada {
+              position: fixed; inset: 0; width: 100vw; height: 100vh;
+              z-index: -1; overflow: hidden; background: #000;
+              animation: fondoEntra 2.4s ease-out .2s both;
+          }
+          @keyframes fondoEntra { from { opacity: 0; } to { opacity: 1; } }
+          .fondo-portada video {
+              position: absolute; inset: 0; width: 100%; height: 100%;
+              object-fit: cover; filter: none;
+              animation: videoZoom 7s ease-out .2s both;
+          }
+          @keyframes videoZoom { from { transform: scale(1.08); } to { transform: scale(1); } }
+
+          /* Velo permanente: oscuro a la izquierda, sin sombra a la derecha */
+          .fondo-portada::after {
+              content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+              background: linear-gradient(90deg,
+                  rgba(0,0,0,.78) 0%, rgba(0,0,0,.55) 25%,
+                  rgba(0,0,0,.18) 48%, rgba(0,0,0,0) 62%);
           }
 
           [data-testid="stMainBlockContainer"] {
@@ -189,10 +205,11 @@ if not st.session_state.entrado:
 
     st.markdown(
         """
-        <video class="video-fondo" autoplay muted loop playsinline preload="auto">
-          <source src="app/static/fondo.mp4" type="video/mp4">
-        </video>
-        <div class="velo"></div>
+<div class="fondo-portada">
+  <video autoplay muted loop playsinline preload="auto">
+    <source src="app/static/fondo.mp4" type="video/mp4">
+  </video>
+</div>
         """,
         unsafe_allow_html=True,
     )
@@ -473,44 +490,81 @@ st.markdown("""
   color: #FFC800 !important; letter-spacing: .32em; text-transform: uppercase;
   font-size: .72rem !important; font-weight: 700;
 }
-[data-testid="stSidebar"] [role="radiogroup"] { gap: 6px; counter-reset: idx; }
-[data-testid="stSidebar"] [role="radiogroup"] > label {
+
+/* ---- Índice: ruta con nodos hexagonales ---- */
+[data-testid="stSidebar"] [data-testid="stRadioGroup"] {
+  position: relative; display: flex; flex-direction: column; align-items: stretch;
+  gap: 0; counter-reset: idx; margin-top: 6px;
+}
+[data-testid="stSidebar"] [data-testid="stRadioGroup"]::before {
+  content: ""; position: absolute; left: 15px; top: 20px; bottom: 20px; width: 2px;
+  background: linear-gradient(180deg, rgba(255,200,0,.9), rgba(255,200,0,.15));
+}
+[data-testid="stSidebar"] [data-testid="stRadioGroup"] > div { width: 100% !important; }
+
+[data-testid="stSidebar"] [data-testid="stRadioOption"] {
   counter-increment: idx;
-  display: flex; align-items: center; gap: 12px;
-  padding: 9px 16px; margin: 0; cursor: pointer;
-  background: rgba(255,255,255,.03);
-  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
-  transition: background .3s ease, transform .3s ease;
+  position: relative; z-index: 1;
+  display: flex !important; align-items: center;
+  width: 100%; height: 40px; padding: 0 0 0 48px; margin: 0; cursor: pointer;
+  background: transparent;
+  transition: background .35s ease;
 }
-[data-testid="stSidebar"] [role="radiogroup"] > label > div:first-child { display: none !important; }
-[data-testid="stSidebar"] [role="radiogroup"] > label::before {
-  content: "0" counter(idx); color: #FFC800; font-size: .72rem;
-  letter-spacing: .12em; font-weight: 700;
+[data-testid="stSidebar"] [data-testid="stRadioOption"] > div > div:first-child { display: none !important; }
+
+/* hexágono: borde dorado (capa de fuera) */
+[data-testid="stSidebar"] [data-testid="stRadioOption"]::before {
+  content: ""; position: absolute; left: 0; top: 50%; width: 32px; height: 32px;
+  transform: translateY(-50%); background: #FFC800;
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%);
 }
-[data-testid="stSidebar"] [role="radiogroup"] > label p {
-  color: #D9D5CB !important; margin: 0; letter-spacing: .02em; transition: color .3s ease;
+/* hexágono: interior oscuro con el número */
+[data-testid="stSidebar"] [data-testid="stRadioOption"]::after {
+  content: counter(idx); position: absolute; left: 2px; top: 50%; width: 28px; height: 28px;
+  transform: translateY(-50%); display: grid; place-items: center;
+  background: #0E1218; color: #FFC800; font-size: .72rem; font-weight: 700;
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%);
+  transition: background .3s ease, color .3s ease;
 }
-[data-testid="stSidebar"] [role="radiogroup"] > label:hover {
-  background: linear-gradient(90deg, rgba(255,200,0,.16), rgba(255,200,0,.04));
-  transform: translateX(4px);
+
+/* texto */
+[data-testid="stSidebar"] [data-testid="stRadioOption"] p {
+  color: #CFCABF !important; margin: 0; transition: color .3s ease;
 }
-[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) {
-  background: linear-gradient(120deg, #FFE98A 0%, #FFC800 45%, #D99A00 100%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.55);
-  transform: translateX(6px);
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover p { color: #FFFFFF !important; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"]:hover::after { background: #1B2230; }
+
+/* seleccionado: nodo dorado con brillo y línea fina bajo el texto */
+[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] {
+  background:
+    radial-gradient(circle at 16px 50%, rgba(255,200,0,.35), transparent 21px),
+    linear-gradient(90deg, #FFC800, transparent) no-repeat 48px calc(100% - 4px) / calc(100% - 48px) 1px;
 }
-[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked)::before { color: #0E1117; }
-[data-testid="stSidebar"] [role="radiogroup"] > label:has(input:checked) p { color: #0E1117 !important; font-weight: 700; }
+[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"]::before {
+  background: linear-gradient(135deg, #FFE98A, #FFC800 50%, #D99A00);
+  animation: nodo .5s ease-out;
+}
+[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"]::after {
+  background: transparent; color: #0E1117; animation: nodo .5s ease-out;
+}
+[data-testid="stSidebar"] [data-testid="stRadioOption"][data-selected="true"] p {
+  color: #FFC800 !important; font-weight: 700; letter-spacing: .02em;
+}
+@keyframes nodo {
+  0%   { transform: translateY(-50%) scale(.7); }
+  60%  { transform: translateY(-50%) scale(1.18); }
+  100% { transform: translateY(-50%) scale(1); }
+}
 </style>
 """, unsafe_allow_html=True)
+
 # ---------- Barra lateral: logo e índice ----------
 st.sidebar.image("logo.png")
 st.sidebar.title("Ferreindustrias S.A.C.")
-seccion = st.sidebar.radio(
-    "Índice",
-    ["Carátula", "Planteamiento", "Dashboard general",
-     "Objetivo 1", "Objetivo 2", "Objetivo 3", "Objetivo 4"],
-)
+SECCIONES = ["Carátula", "Empresa", "EOP", "EPR", "Base de datos", "Planteamiento",
+             "Dashboard general"] + [f"Objetivo {o['n']}" for o in OBJETIVOS] + \
+            ["Semaforización", "Flujo de caja", "Conclusiones y recomendaciones"]
+seccion = st.sidebar.radio("Índice", SECCIONES, key="seccion_radio")
 transicion_suave(seccion)
 
 # Filtro de meses (solo para los objetivos 2, 3 y 4)
@@ -526,7 +580,7 @@ if seccion in ("Objetivo 2", "Objetivo 3", "Objetivo 4"):
 
 # ---------- Cabecera común de cada objetivo ----------
 def cabecera_objetivo(o):
-    st.title(f"Objetivo {o['n']}: {o['corto']}")
+    banner(f"Objetivo {o['n']}: {o['corto']}")
     st.markdown(etiqueta_cumple(o), unsafe_allow_html=True)
     st.caption(o["objetivo"])
 
@@ -573,6 +627,259 @@ def ver_tabla(df, nombre):
                            file_name=f"{nombre}.csv", mime="text/csv", key=f"dl_{nombre}")
 
 
+def calculo_objetivo(n):
+    """Sección '¿Cómo se calculó?': fórmulas y ejemplos con los datos reales del Excel."""
+    f0 = lambda x: f"{x:,.0f}"
+    f1 = lambda x: f"{x:,.1f}"
+    f2 = lambda x: f"{x:,.2f}"
+    p1 = lambda x: f"{x * 100:.1f}%"
+    pbar = '<span style="text-decoration:overline">p</span>'
+    o = OBJETIVOS[n - 1]
+    pasos, nota = [], ""
+
+    try:
+        if n == 1:
+            H = "OBJ 1 PRONOSTCS"
+            w1, w2, w3 = numero(H, "C4"), numero(H, "D4"), numero(H, "E4")
+            alfa = numero(H, "C5")
+            d1, d2, d3, real = (numero(H, c) for c in ("C10", "C11", "C12", "C13"))
+            pron = w1 * d1 + w2 * d2 + w3 * d3
+            ape = abs(real - pron) / real
+            mape_as, mape_to = numero("OBJ1", "C19"), numero("OBJ1", "I41")
+            elegidos = " · ".join(
+                f"{celda('OBJ1', f'B{r}')}: <b>{celda('OBJ1', f'H{r}')}</b> ({p1(numero('OBJ1', f'I{r}'))})"
+                for r in (38, 39, 40))
+            pasos = [
+                ("Medir el error de cada pronóstico",
+                 "<b>MAPE</b> = promedio de ( |Demanda real − Pronóstico| ÷ Demanda real )",
+                 "Se compara lo que se pronosticó con lo que realmente se vendió, mes a mes, de abril a diciembre "
+                 "(los modelos necesitan tres meses previos). Cuanto menor es el MAPE, mejor es el pronóstico.",
+                 f"Pintura, abril, modelo PMP: pronóstico = {w1:g}×{d1:g} + {w2:g}×{d2:g} + {w3:g}×{d3:g} = <b>{pron:g}</b> "
+                 f"· real = {real:g} · error = |{real:g} − {pron:g}| ÷ {real:g} = <b>{ape * 100:.1f}%</b>"),
+                ("Convertir el error en exactitud",
+                 "<b>FA</b> = 1 − MAPE",
+                 f"La exactitud del pronóstico (Forecast Accuracy) es el indicador del objetivo. "
+                 f"El estándar exige FA ≥ {p1(o['estandar'])}, es decir, un MAPE de hasta {p1(1 - o['estandar'])}.",
+                 f"Hoy, con el promedio móvil simple de 3 meses (PMS): MAPE = {p1(mape_as)} → "
+                 f"FA = 1 − {mape_as:.3f} = <b>{p1(o['as_is'])}</b>"),
+                ("Probar cinco modelos y elegir el mejor de cada producto",
+                 "<b>Modelo elegido</b> = el de menor MAPE",
+                 f"Se comparan: promedio móvil simple (PMS, 3 meses), promedio móvil ponderado (PMP, pesos "
+                 f"{w1:g} / {w2:g} / {w3:g}), suavización exponencial simple (SES, α = {alfa:g}), regresión lineal y "
+                 f"estacional (m = 2).",
+                 f"Modelo ganador y su MAPE: {elegidos}"),
+                ("Resultado con el mejor modelo (To-Be)",
+                 "<b>FA</b> To-Be = 1 − MAPE promedio de los modelos elegidos",
+                 f"Estándar: {p1(o['estandar'])}. Brecha que aún falta: "
+                 f"{max(0, (o['estandar'] - o['to_be']) * 100):.1f} puntos.",
+                 f"MAPE promedio = {p1(mape_to)} → FA = <b>{p1(o['to_be'])}</b> "
+                 f"(antes {p1(o['as_is'])}: mejora de <b>{(o['to_be'] - o['as_is']) * 100:.1f} puntos</b>)"),
+            ]
+            nota = ("Cada modelo se evalúa con la demanda real de abril a diciembre y, para cada producto, "
+                    "se elige el que comete menos error.")
+
+        elif n == 2:
+            Ginv, Vent, Dur, Brecha, Imp = (numero("OBJ2", c) for c in ("G13", "I13", "K13", "M13", "O13"))
+            D, S, Hc, Q, lote, cu = (numero("OBJ2", c) for c in ("G59", "G60", "G62", "G65", "G64", "G61"))
+            otros = " · ".join(
+                f"{str(celda('OBJ2', nm)).capitalize()}: lote {f0(numero('OBJ2', a))} → <b>{f0(numero('OBJ2', b))}</b>"
+                for nm, a, b in (("F57", "G64", "G65"), ("J57", "K64", "K65"), ("N57", "O64", "O65")))
+            pasos = [
+                ("Medir cuántos días dura el inventario",
+                 "<b>Duración</b> (días) = Inventario final ÷ Ventas promedio × 30",
+                 f"Indica para cuántos días alcanza lo que hay en almacén. El estándar de la empresa es de "
+                 f"{f0(o['estandar'])} días.",
+                 f"Enero: {f2(Ginv)} ÷ {f0(Vent)} × 30 = <b>{f1(Dur)} días</b>"),
+                ("Valorizar el exceso en soles",
+                 "<b>Brecha</b> = Duración − 30 &nbsp;·&nbsp; <b>Impacto</b> = Inventario × Brecha ÷ Duración",
+                 "La brecha son los días que sobran respecto al estándar; el impacto convierte ese exceso de "
+                 "inventario en soles.",
+                 f"Enero: brecha = {f1(Dur)} − 30 = {f1(Brecha)} días → impacto = {f2(Ginv)} × {f1(Brecha)} ÷ "
+                 f"{f1(Dur)} = <b>S/ {f0(Imp)}</b>. En todo el año: {f1(o['as_is'])} días en promedio "
+                 f"y S/ {f0(numero('OBJ2', 'O25'))}"),
+                ("Calcular el lote óptimo de compra (EOQ)",
+                 "<b>EOQ</b> = √( 2 · D · S ÷ H )",
+                 f"D = demanda anual, S = costo por pedido (S/ {f0(S)}) y H = costo de mantener una unidad "
+                 f"(15 % de su costo). Se aplicó a las tres categorías críticas.",
+                 f"Pintura: D = {f0(D)} · S = {f0(S)} · H = 15 % × {f2(cu)} = {f2(Hc)} → EOQ = "
+                 f"√(2 × {f0(D)} × {f0(S)} ÷ {f2(Hc)}) = <b>{f0(Q)} unidades</b> (lote actual: {f0(lote)}). "
+                 f"<br>Todas las categorías — {otros}"),
+                ("Resultado: menos días de inventario",
+                 "<b>Mejora</b> = Duración actual − Duración con EOQ",
+                 "Al comprar el lote óptimo, el inventario final baja y alcanza para menos días.",
+                 f"Promedio anual: {f1(o['as_is'])} − {f1(o['to_be'])} = <b>{f1(o['as_is'] - o['to_be'])} días menos</b> "
+                 f"(estándar {f0(o['estandar'])} días: aún {f1(max(0, o['to_be'] - o['estandar']))} días por encima)"),
+            ]
+            nota = (f"Supuestos del cálculo: costo por pedido de S/ {f0(S)} y costo de mantener igual al 15 % del "
+                    f"costo unitario, ambos tomados del Excel.")
+
+        elif n == 3:
+            igv, cp = numero("OBJ3", "P3"), numero("OBJ3", "H6")
+            u1, u2, u3, vsis = (numero("OBJ3", c) for c in ("H10", "J10", "L10", "N10"))
+            reg, fis, dif, err, conf = (numero("OBJ3", c) for c in ("H40", "J40", "L40", "N40", "P40"))
+            rr, ff, dd, ee = (numero("OBJ3", c) for c in ("H222", "J222", "L222", "N222"))
+            inv = numero("OBJ3", "P114")
+            comp = " · ".join(f"{celda('OBJ3', f'F{r}')} S/ {f0(numero('OBJ3', f'P{r}'))}" for r in range(109, 114))
+            pasos = [
+                ("Valorizar el inventario en soles",
+                 "<b>Valor</b> = Σ ( unidades × costo sin IGV ) &nbsp;·&nbsp; costo = precio ÷ 1.18",
+                 "Lo que dice el sistema y lo que se cuenta físicamente se valoran con el mismo costo, "
+                 "para poder compararlos en soles.",
+                 f"Pintura: S/ {f0(cp * igv)} ÷ {igv:g} = S/ {f2(cp)}. Enero según el sistema: {f0(u1)} de pintura, "
+                 f"{f0(u2)} de cintillo y {f0(u3)} de llave = <b>S/ {f2(vsis)}</b>"),
+                ("Comparar el sistema con el conteo físico",
+                 "<b>Error</b> = |Registrado − Físico| ÷ Registrado",
+                 "La diferencia en soles entre lo que registra el sistema y lo que realmente hay en almacén, "
+                 "como porcentaje de lo registrado.",
+                 f"Enero: |{f2(reg)} − {f2(fis)}| = {f2(dif)} → error = {f2(dif)} ÷ {f2(reg)} = <b>{p1(err)}</b>"),
+                ("Calcular la confiabilidad",
+                 "<b>Confiabilidad</b> = 1 − Error",
+                 f"Es el indicador del objetivo. El estándar es de {p1(o['estandar'])}.",
+                 f"Enero: 1 − {p1(err)} = {p1(conf)}. Promedio del año (As-Is): <b>{p1(o['as_is'])}</b>"),
+                ("Resultado con RFID (To-Be)",
+                 "Mismo cálculo, con <b>lectura RFID</b> en lugar de conteo manual",
+                 "Las etiquetas y el lector registran las entradas y salidas automáticamente, así que el sistema "
+                 "y el almacén coinciden mucho más.",
+                 f"Diciembre con RFID: |{f2(rr)} − {f2(ff)}| = {f2(dd)} → error {p1(ee)}. Promedio del año: "
+                 f"<b>{p1(o['to_be'])}</b> de confiabilidad (estándar {p1(o['estandar'])}) · "
+                 f"inversión estimada: <b>S/ {f0(inv)}</b>"),
+            ]
+            nota = f"Inversión en RFID: {comp}."
+
+        elif n == 4:
+            prog, ret, cump = (numero("OBJ4", c) for c in ("E25", "C25", "I25"))
+            costo, impacto = numero("OBJ4", "J8"), numero("OBJ4", "K25")
+            pb, n_ene, lcs, lci = (numero("OBJ4", c) for c in ("K30", "C30", "I30", "M30"))
+            p_ene = numero("OBJ4", "G30")
+            meta, ret_tb, ahorro = numero("OBJ4", "L67"), numero("OBJ4", "F82"), numero("OBJ4", "L82")
+            plan = " → ".join(str(celda("OBJ4", f"B{r}")) for r in range(60, 65) if celda("OBJ4", f"B{r}"))
+            pasos = [
+                ("Medir el cumplimiento de pedidos",
+                 "<b>Cumplimiento</b> = ( Programados − Retrasados ) ÷ Programados",
+                 "Es el porcentaje de pedidos que se entregan a tiempo.",
+                 f"Año completo: ({f0(prog)} − {f0(ret)}) ÷ {f0(prog)} = <b>{p1(cump)}</b>"),
+                ("Ponerle precio a los retrasos",
+                 "<b>Impacto</b> = Pedidos retrasados × costo por pedido retrasado",
+                 "Cada pedido que no se entrega a tiempo tiene un costo estimado para la empresa.",
+                 f"{f0(ret)} pedidos × S/ {f0(costo)} = <b>S/ {f0(impacto)}</b> al año"),
+                ("Vigilar si el proceso está bajo control",
+                 f"<b>LC</b> = {pbar} &nbsp;·&nbsp; <b>LCS / LCI</b> = {pbar} ± 3 √( {pbar} (1 − {pbar}) ÷ n )",
+                 "Es el gráfico de control p: muestra si la proporción de pedidos retrasados de cada mes se mantiene "
+                 "dentro de lo esperado. El límite inferior no baja de 0 ni el superior pasa de 1.",
+                 f"Enero: {pbar} = {f0(ret)} ÷ {f0(prog)} = {p1(pb)} · n = {f0(n_ene)} pedidos → "
+                 f"LCS = <b>{p1(lcs)}</b> · LCI = <b>{p1(lci)}</b> (retraso de enero: {p1(p_ene)})"),
+                ("Proponer la programación EDD",
+                 "<b>Retrasados To-Be</b> = Programados × ( 1 − meta de cumplimiento )",
+                 f"EDD (Earliest Due Date): se despacha primero el pedido cuya fecha de entrega vence antes. "
+                 f"Plan: {plan}.",
+                 f"Meta {p1(meta)}: {f0(prog)} × (1 − {meta:g}) = <b>{f0(ret_tb)}</b> retrasados · ahorro = "
+                 f"({f0(ret)} − {f0(ret_tb)}) × S/ {f0(costo)} = <b>S/ {f0(ahorro)}</b>"),
+            ]
+            nota = ("El 80 % es una meta de mejora propuesta (escenario To-Be), no un resultado ya implementado. "
+                    "Los ahorros se estiman con el costo por pedido retrasado indicado en el Excel.")
+    except Exception:
+        st.caption("No se pudo leer del Excel algún dato de esta sección.")
+        return
+
+    st.subheader("¿Cómo se calculó?")
+    st.markdown("""
+<style>
+@keyframes calcIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.calc { position: relative; margin: .6rem 0 .4rem; }
+.calc::before { content: ""; position: absolute; left: 19px; top: 24px; bottom: 40px; width: 2px;
+  background: linear-gradient(180deg, rgba(255,200,0,.9), rgba(255,200,0,.12)); }
+.calc-paso { position: relative; display: flex; gap: 22px; padding-bottom: 22px;
+  animation: calcIn .6s ease-out both; animation-delay: calc(var(--i) * .12s); }
+.calc-nodo { flex: 0 0 40px; height: 40px; position: relative; z-index: 1;
+  background: linear-gradient(135deg, #FFE98A, #FFC800 50%, #D99A00);
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+.calc-nodo i { position: absolute; inset: 2px; display: grid; place-items: center; background: #0E1218;
+  color: #FFC800; font-size: .85rem; font-weight: 700; font-style: normal;
+  clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+.calc-cuerpo { flex: 1; min-width: 0; position: relative; overflow: hidden; border-radius: 14px;
+  background: linear-gradient(160deg, #171C26 0%, #0F131A 100%); border: 1px solid rgba(255,200,0,.18);
+  padding: 18px 24px 18px; }
+.calc-cuerpo::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px;
+  background: linear-gradient(90deg, transparent, #FFC800, transparent); }
+.calc-kick { color: #FFC800; letter-spacing: .26em; text-transform: uppercase; font-size: .7rem; font-weight: 700; }
+.calc-formula { font-family: 'Instrument Serif', Georgia, serif; font-size: clamp(1.35rem, 1.9vw, 1.95rem);
+  line-height: 1.3; margin: .4rem 0 .55rem; color: #F2EDE3; }
+.calc-formula b { color: #FFC800; font-weight: 400; }
+.calc-texto { color: #B9BFCB; font-size: .95rem; line-height: 1.55; }
+.calc-ejemplo { margin-top: 12px; padding: 10px 14px; border-left: 2px solid #FFC800; border-radius: 0 8px 8px 0;
+  background: rgba(255,200,0,.07); font-size: .95rem; line-height: 1.65; font-variant-numeric: tabular-nums; }
+.calc-ejemplo small { display: block; color: #9AA3B2; letter-spacing: .22em; text-transform: uppercase;
+  font-size: .62rem; margin-bottom: 3px; }
+.calc-ejemplo b { color: #FFC800; }
+.calc-nota { margin: 2px 0 8px 62px; color: #9AA3B2; font-size: .85rem; line-height: 1.5; }
+.calc-nota b { color: #FFC800; }
+</style>
+""", unsafe_allow_html=True)
+
+    html = ""
+    for i, (titulo, formula, explica, ejemplo) in enumerate(pasos, 1):
+        html += (
+            f'<div class="calc-paso" style="--i:{i}"><div class="calc-nodo"><i>{i}</i></div>'
+            f'<div class="calc-cuerpo"><div class="calc-kick">{titulo}</div>'
+            f'<div class="calc-formula">{formula}</div><div class="calc-texto">{explica}</div>'
+            f'<div class="calc-ejemplo"><small>Con los datos de tu Excel</small>{ejemplo}</div></div></div>'
+        )
+    st.markdown(f'<div class="calc">{html}</div>', unsafe_allow_html=True)
+    if nota:
+        st.markdown(f'<div class="calc-nota"><b>Nota ·</b> {nota}</div>', unsafe_allow_html=True)
+# ---------- Franja con video y título (se usa en todos los capítulos) ----------
+CSS_BANNER = """
+<style>
+[data-testid="stMainBlockContainer"] { padding: 0 6rem 3rem 6rem !important; }
+.banner-video {
+  position: relative; overflow: hidden; margin: 0 -6rem 1.8rem -6rem;
+  height: clamp(220px, 30vh, 320px);
+  border-radius: 0 0 24px 24px; background: #0E1117;
+  border-bottom: 1px solid rgba(255,200,0,.5);
+  box-shadow: 0 20px 50px rgba(0,0,0,.55), 0 2px 24px rgba(255,200,0,.12);
+}
+.banner-video video {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center 40%;
+  animation: bannerZoom 9s ease-out both;
+}
+@keyframes bannerZoom { from { transform: scale(1.1); } to { transform: scale(1); } }
+.banner-velo {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgba(8,10,15,.88) 0%, rgba(8,10,15,.45) 50%, rgba(8,10,15,.08) 100%),
+    linear-gradient(0deg, rgba(8,10,15,.75) 0%, transparent 60%);
+}
+.banner-titulo {
+  position: absolute; left: 6rem; bottom: 1.8rem; z-index: 2; max-width: calc(100% - 9rem);
+  font-family: 'Instrument Serif', 'Cormorant Garamond', Georgia, serif;
+  font-weight: 400; font-size: clamp(2.2rem, 3.4vw, 4.2rem); line-height: 1.05;
+  color: #fff; text-shadow: 0 2px 24px rgba(0,0,0,.6);
+  animation: tituloEntra 1.4s ease-out .3s both;
+}
+.banner-titulo::after {
+  content: ""; display: block; width: 90px; height: 3px; margin-top: 12px;
+  background: linear-gradient(90deg, #FFC800, transparent);
+}
+@keyframes tituloEntra { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+</style>
+"""
+
+
+def banner(titulo):
+    st.markdown(
+        CSS_BANNER
+        + '<div class="banner-video">'
+        '<video autoplay muted loop playsinline preload="auto">'
+        '<source src="app/static/operarios.mp4" type="video/mp4"></video>'
+        '<div class="banner-velo"></div>'
+        f'<div class="banner-titulo">{titulo}</div></div>',
+        unsafe_allow_html=True,
+    )
+import nuevas_secciones as ns
+
+CTX = dict(banner=banner, ficha=ficha, celda=celda, numero=numero, tabla=tabla,
+           texto=texto, OBJETIVOS=OBJETIVOS, ARCHIVO_EXCEL=ARCHIVO_EXCEL)
 # ---------- Contenido según la opción elegida ----------
 if seccion == "Carátula":
         # ----- Edita estos datos con los de tu equipo -----
@@ -588,7 +895,7 @@ if seccion == "Carátula":
         "JOSUE EDUARDO RAVELLO YASAKA",
     ]
     DOCENTE = "ALDO GUILLERMO RIVADENEYRA CUYA"
-    FECHA = "30 Noviembre del 2026"
+    FECHA = "30 noviembre del 2026"
     # --------------------------------------------------
 
     st.markdown("""
@@ -670,7 +977,7 @@ if seccion == "Carátula":
     )
 
 elif seccion == "Planteamiento":
-    st.title("Planteamiento del problema")
+    banner("Planteamiento del problema")
     problema = str(celda(P, "F8", "BAJA ROTACIÓN DE INVENTARIOS")).capitalize().replace("rotacion", "rotación")
     st.markdown(
         '<div style="margin:.2rem 0 .6rem">'
@@ -682,12 +989,22 @@ elif seccion == "Planteamiento":
     st.caption(celda(P, "F3", ""))
     st.info(f"**Objetivo general:** {celda(P, 'R4', '')}")
 
-    k1, k2, k3 = st.columns(3)
     rot_actual = numero(P, "H7")
     rot_ref = numero(P, "H13")
+    imp_econ = numero(P, "H15")
+    ingresos = numero("Flujo Caja", "J15")
+    pct_ingresos = (imp_econ / ingresos * 100) if imp_econ and ingresos else None
+
+    k1, k2, k3, k4 = st.columns(4)
     k1.metric("Rotación actual", f"{rot_actual:.2f} veces/año" if rot_actual else "—")
     k2.metric("Rotación de referencia", f"{rot_ref:.0f} veces/año" if rot_ref else "—")
-    k3.metric("Impacto económico", f"S/ {numero(P, 'H15'):,.0f}" if numero(P, "H15") else "—")
+    k3.metric("Impacto económico", f"S/ {imp_econ:,.0f}" if imp_econ else "—")
+    k4.metric("Impacto vs. ingresos anuales",
+              f"{pct_ingresos:.1f}%" if pct_ingresos is not None else "—",
+              help="Impacto económico ÷ ingresos anuales (hoja Flujo Caja, celda J15).")
+    if ingresos:
+        st.caption(f"Ingresos anuales: S/ {ingresos:,.0f} (hoja Flujo Caja). "
+                   f"El impacto del problema equivale al {pct_ingresos:.1f}% de lo que factura la empresa en un año.")
 
     st.subheader("Del problema a la solución")
     st.caption("Haz clic en cada objetivo del anillo para ver su detalle.")
@@ -713,18 +1030,26 @@ elif seccion == "Planteamiento":
                   .replace("__CENTRO__", json.dumps(centro, ensure_ascii=False)))
     bloque_html(html_rueda, 640)
 
-    # ---------- Impacto económico ----------
+        # ---------- Impacto económico ----------
     st.subheader("Impacto económico: de dónde sale el ahorro")
 
+    imp1_antes, imp1_desp = numero(P, "AA7"), numero(P, "AB7")
+    hay_obj1 = imp1_antes is not None and imp1_desp is not None
     imp2_antes, imp2_desp = numero("OBJ2", "H125") or 0, numero("OBJ2", "K125") or 0
     imp3_antes = sum(numero("OBJ3", f"L{r}") or 0 for r in range(40, 52))
     imp3_desp = sum(numero("OBJ3", f"L{r}") or 0 for r in range(211, 223))
     imp4_antes, imp4_desp = numero("OBJ4", "J82") or 0, numero("OBJ4", "K82") or 0
     inversion = numero("OBJ3", "P114") or 0
 
-    ahorros = [imp2_antes - imp2_desp, imp3_antes - imp3_desp, imp4_antes - imp4_desp]
-    total_antes = imp2_antes + imp3_antes + imp4_antes
-    total_desp = imp2_desp + imp3_desp + imp4_desp
+    etapas = []  # (nombre, costo antes, costo después)
+    if hay_obj1:
+        etapas.append(("Obj. 1 · Pronóstico", imp1_antes, imp1_desp))
+    etapas += [("Obj. 2 · EOQ", imp2_antes, imp2_desp),
+               ("Obj. 3 · RFID", imp3_antes, imp3_desp),
+               ("Obj. 4 · Despachos EDD", imp4_antes, imp4_desp)]
+    ahorros = [a - d for _, a, d in etapas]
+    total_antes = sum(a for _, a, _ in etapas)
+    total_desp = sum(d for _, _, d in etapas)
     ahorro_total = sum(ahorros)
 
     e1, e2, e3, e4 = st.columns(4)
@@ -735,28 +1060,42 @@ elif seccion == "Planteamiento":
               delta_color="inverse")
     e4.metric("Inversión en RFID", f"S/ {inversion:,.0f}")
 
+    def _signo(a):
+        return f"-S/ {a:,.0f}" if a >= 0 else f"+S/ {abs(a):,.0f}"
+
     fig = go.Figure(go.Waterfall(
         orientation="v",
-        measure=["absolute", "relative", "relative", "relative", "total"],
-        x=["Costo actual (As-Is)", "Obj. 2 · EOQ", "Obj. 3 · RFID",
-           "Obj. 4 · Despachos EDD", "Costo con la mejora (To-Be)"],
-        y=[total_antes, -ahorros[0], -ahorros[1], -ahorros[2], 0],
-        text=[f"S/ {total_antes:,.0f}", f"-S/ {ahorros[0]:,.0f}", f"-S/ {ahorros[1]:,.0f}",
-              f"-S/ {ahorros[2]:,.0f}", f"S/ {total_desp:,.0f}"],
+        measure=["absolute"] + ["relative"] * len(etapas) + ["total"],
+        x=["Costo actual (As-Is)"] + [e[0] for e in etapas] + ["Costo con la mejora (To-Be)"],
+        y=[total_antes] + [-a for a in ahorros] + [0],
+        text=[f"S/ {total_antes:,.0f}"] + [_signo(a) for a in ahorros] + [f"S/ {total_desp:,.0f}"],
         textposition="outside",
         connector={"line": {"color": "rgba(255,255,255,.35)", "dash": "dot"}},
         decreasing={"marker": {"color": "#22C55E"}},
+        increasing={"marker": {"color": "#E5484D"}},
         totals={"marker": {"color": AMARILLO}},
     ))
     fig.update_layout(height=440, showlegend=False, margin=dict(l=10, r=10, t=30, b=10),
                       yaxis=dict(title="Soles (S/)", range=[0, total_antes * 1.15]))
     st.plotly_chart(fig, width="stretch", key="cascada_ahorro")
-    st.caption("Suma de los objetivos con impacto en soles en tu Excel (2, 3 y 4). "
-               "Obj. 2: valor del exceso de inventario. Obj. 3: diferencia valorizada entre inventario "
-               "físico y de sistema. Obj. 4: costo de pedidos retrasados. El Objetivo 1 no tiene valor "
-               "económico en el Excel.")
+
+    if hay_obj1:
+        detalle = ("Obj. 1: diferencia de costo entre el pronóstico actual y el mejorado. "
+                   "Obj. 2: valor del exceso de inventario. Obj. 3: diferencia valorizada entre "
+                   "inventario físico y de sistema. Obj. 4: costo de pedidos retrasados.")
+        objs = "1, 2, 3 y 4"
+    else:
+        detalle = ("Obj. 2: valor del exceso de inventario. Obj. 3: diferencia valorizada entre "
+                   "inventario físico y de sistema. Obj. 4: costo de pedidos retrasados. "
+                   "El Objetivo 1 aún no tiene valor en soles en el Excel (se agrega solo al llenar "
+                   "Planteamiento!AA7 y AB7).")
+        objs = "2, 3 y 4"
+    st.caption(f"Suma de los objetivos con impacto en soles en tu Excel ({objs}). {detalle}")
+    if ingresos:
+        st.caption(f"El ahorro estimado (S/ {ahorro_total:,.0f}) equivale al "
+                   f"{ahorro_total / ingresos * 100:.1f}% de los ingresos anuales (S/ {ingresos:,.0f}).")
 elif seccion == "Dashboard general":
-    st.title("Dashboard")
+    banner("Dashboard general")
     st.caption("Resumen de los 4 objetivos para incrementar la rotación de inventarios.")
 
     k1, k2, k3, k4 = st.columns(4)
@@ -835,6 +1174,7 @@ elif seccion == "Objetivo 1":
                   labels={"value": "Unidades", "variable": "Serie"})
     st.plotly_chart(fig, width="stretch")
     ver_tabla(pron, f"pronostico_{producto.lower()}")
+    calculo_objetivo(o["n"])
     pie_objetivo(o)
 
 elif seccion == "Objetivo 2":
@@ -879,6 +1219,62 @@ elif seccion == "Objetivo 2":
                  labels={"value": "Soles", "variable": ""},
                  color_discrete_sequence=[COLOR_ESC["As-Is"], COLOR_ESC["To-Be"]])
     st.plotly_chart(fig, width="stretch")
+        # ---------- NUEVO · Inventario final por mes (Paso 6) ----------
+    st.subheader("Inventario final por mes: actual vs. con EOQ")
+    inv = tabla("OBJ2", 72, 83, {"Mes": "F", "Inventario actual (S/)": "H",
+                                 "Inventario con EOQ (S/)": "N"})
+    inv = filtrar_meses(inv, meses_elegidos)
+    fig = px.bar(inv, x="Mes", y=["Inventario actual (S/)", "Inventario con EOQ (S/)"],
+                 barmode="group", labels={"value": "Soles", "variable": ""},
+                 color_discrete_sequence=[COLOR_ESC["As-Is"], COLOR_ESC["To-Be"]])
+    st.plotly_chart(fig, width="stretch", key="obj2_inventario_mensual")
+
+    # ---------- NUEVO · Política de reorden y ciclo de inventario (Paso 5) ----------
+    st.subheader("Política de reorden (ROP) y ciclo de gestión del inventario")
+    r1, r2, r3, r4 = st.columns(4)
+    r1.metric("Lote óptimo EOQ (Pintura)", f"{numero('OBJ2', 'H145'):,.0f} unid.")
+    r2.metric("Stock de seguridad", f"{numero('OBJ2', 'H147'):,.0f} unid.")
+    r3.metric("Punto de reorden (ROP)", f"{numero('OBJ2', 'H148'):,.0f} unid.")
+    r4.metric("Ciclo entre pedidos", f"{numero('OBJ2', 'H150'):,.1f} días")
+
+    rop = tabla("OBJ2", 142, 150, {"Parámetro": "F", "Pintura (A)": "H", "Cintillo (B)": "J",
+                                   "Llave (A)": "L", "Fórmula / criterio": "N"})
+    st.dataframe(rop, width="stretch", hide_index=True)
+
+    sim = tabla("OBJ2", 154, 199, {"Día": "F", "Inventario en mano": "G",
+                                   "Punto de reorden (ROP)": "H", "Stock de seguridad (SS)": "I",
+                                   "Días en tránsito": "J", "Evento": "K"})
+    sim["Evento"] = sim["Evento"].astype(str)
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=sim["Día"], y=sim["Inventario en mano"], mode="lines",
+                             name="Inventario en mano", line=dict(color=AMARILLO, width=3),
+                             hovertext=sim["Evento"],
+                             hovertemplate="Día %{x}<br>%{y:.1f} unid.<br>%{hovertext}<extra></extra>"))
+    fig.add_trace(go.Scatter(x=sim["Día"], y=sim["Punto de reorden (ROP)"], mode="lines",
+                             name="Punto de reorden (ROP)",
+                             line=dict(color=COLOR_ESC["As-Is"], width=2, dash="dash")))
+    fig.add_trace(go.Scatter(x=sim["Día"], y=sim["Stock de seguridad (SS)"], mode="lines",
+                             name="Stock de seguridad (SS)",
+                             line=dict(color=COLOR_ESC["Estándar"], width=2, dash="dot")))
+    emi = sim[sim["Evento"].str.contains("EMISI", case=False)]
+    rec = sim[sim["Evento"].str.contains("RECEP", case=False)]
+    fig.add_trace(go.Scatter(x=emi["Día"], y=emi["Inventario en mano"], mode="markers",
+                             name="Emisión de pedido",
+                             marker=dict(size=13, color="#3B82F6", symbol="diamond")))
+    fig.add_trace(go.Scatter(x=rec["Día"], y=rec["Inventario en mano"], mode="markers",
+                             name="Recepción de pedido",
+                             marker=dict(size=13, color="#22C55E", symbol="triangle-up")))
+    fig.update_layout(height=430, xaxis_title="Tiempo (días)",
+                      yaxis_title="Nivel de inventario (unidades)",
+                      margin=dict(l=10, r=10, t=30, b=10),
+                      legend=dict(orientation="h", y=-0.2))
+    st.plotly_chart(fig, width="stretch", key="obj2_ciclo_rop")
+    st.caption("El Excel simula el ciclo de la categoría Pintura (Clase A), 45 días.")
+    interp = celda("OBJ2", "M184")
+    if interp:
+        st.info(str(interp).replace("\n", "  \n"))
+    ver_tabla(sim, "ciclo_inventario_pintura")
+    calculo_objetivo(o["n"])
     pie_objetivo(o)
 
 elif seccion == "Objetivo 3":
@@ -912,6 +1308,7 @@ elif seccion == "Objetivo 3":
         st.plotly_chart(fig, width="stretch")
         st.caption(f"Inversión total estimada: S/ {numero('OBJ3', 'P114'):,.0f}")
     ver_tabla(ambos.drop(columns=["Error", "Confiabilidad"]), "exactitud_inventarios")
+    calculo_objetivo(o["n"])
     pie_objetivo(o)
 
 elif seccion == "Objetivo 4":
@@ -956,4 +1353,89 @@ elif seccion == "Objetivo 4":
                                   "Responsable": "I", "Frecuencia": "K"})
     st.dataframe(plan, width="stretch", hide_index=True)
     ver_tabla(cum, "cumplimiento_pedidos")
+    calculo_objetivo(o["n"])
     pie_objetivo(o)
+elif seccion == "Semaforización":
+    import semaforo_editable
+    semaforo_editable.mostrar(CTX)
+elif seccion in ns.SECCIONES_NUEVAS:
+    ns.mostrar(seccion, CTX)
+# ---------- Navegación: Anterior / Siguiente ----------
+def ir_a(destino):
+    st.session_state.seccion_radio = destino
+    st.session_state.subir = True
+
+
+st.markdown("""
+<style>
+.st-key-nav_ant button, .st-key-nav_sig button, .st-key-nav_inicio button {
+  position: relative; overflow: hidden; width: 100%; min-height: 92px;
+  display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  padding: 16px 34px; border-radius: 18px;
+  background: linear-gradient(160deg, #171C26 0%, #0F131A 100%) !important;
+  border: 1px solid rgba(255,200,0,.28) !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease;
+}
+.st-key-nav_ant button { align-items: flex-start; text-align: left; }
+.st-key-nav_sig button, .st-key-nav_inicio button { align-items: flex-end; text-align: right; }
+
+/* línea dorada superior */
+.st-key-nav_ant button::before, .st-key-nav_sig button::before, .st-key-nav_inicio button::before {
+  color: #FFC800; font-size: .68rem; font-weight: 700; letter-spacing: .28em;
+}
+.st-key-nav_ant button::before    { content: "ANTERIOR"; }
+.st-key-nav_sig button::before    { content: "SIGUIENTE"; }
+.st-key-nav_inicio button::before { content: "VOLVER AL INICIO"; }
+
+/* brillo que cruza al pasar el mouse */
+.st-key-nav_ant button::after, .st-key-nav_sig button::after, .st-key-nav_inicio button::after {
+  content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255,200,0,.18), transparent);
+  transform: skewX(-20deg); transition: left .7s ease;
+}
+.st-key-nav_ant button:hover::after, .st-key-nav_sig button:hover::after,
+.st-key-nav_inicio button:hover::after { left: 130%; }
+
+.st-key-nav_ant button p, .st-key-nav_sig button p, .st-key-nav_inicio button p {
+  font-family: 'Instrument Serif', Georgia, serif; font-size: 1.75rem; line-height: 1.1;
+  color: #F2EDE3 !important; margin: 0; transition: transform .3s ease;
+}
+.st-key-nav_ant button p::before { content: "←  "; color: #FFC800; }
+.st-key-nav_sig button p::after, .st-key-nav_inicio button p::after { content: "  →"; color: #FFC800; }
+
+.st-key-nav_ant button:hover, .st-key-nav_sig button:hover, .st-key-nav_inicio button:hover {
+  transform: translateY(-4px); border-color: #FFC800 !important;
+  box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 26px rgba(255,200,0,.28);
+}
+.st-key-nav_ant button:hover p { transform: translateX(-6px); }
+.st-key-nav_sig button:hover p, .st-key-nav_inicio button:hover p { transform: translateX(6px); }
+.st-key-nav_ant button:focus, .st-key-nav_sig button:focus, .st-key-nav_inicio button:focus {
+  border-color: #FFC800 !important; box-shadow: 0 0 0 2px rgba(255,200,0,.35);
+}
+.st-key-nav_ant { display: flex !important; justify-content: flex-start !important; }
+.st-key-nav_sig, .st-key-nav_inicio { display: flex !important; justify-content: flex-end !important; }
+.st-key-nav_ant button, .st-key-nav_sig button, .st-key-nav_inicio button {
+  width: auto !important; min-width: 300px;
+}
+.nav-linea { height: 1px; margin: 2.2rem 0 1.4rem;
+  background: linear-gradient(90deg, transparent, rgba(255,200,0,.6), transparent); }
+</style>
+<div class="nav-linea"></div>
+""", unsafe_allow_html=True)
+
+_i = SECCIONES.index(seccion)
+_izq, _der = st.columns(2, gap="large")
+with _izq:
+    if _i > 0:
+        st.button(SECCIONES[_i - 1], key="nav_ant", on_click=ir_a, args=(SECCIONES[_i - 1],))
+with _der:
+    if _i < len(SECCIONES) - 1:
+        st.button(SECCIONES[_i + 1], key="nav_sig", on_click=ir_a, args=(SECCIONES[_i + 1],))
+    else:
+        st.button(SECCIONES[0], key="nav_inicio", on_click=ir_a, args=(SECCIONES[0],))
+# Al navegar con los botones, sube al inicio de la página
+if st.session_state.pop("subir", False):
+    bloque_html(
+        "<script>try{const m=window.parent.document.querySelector('[data-testid=\"stMain\"]');"
+        "if(m)m.scrollTo({top:0});}catch(e){}</script>", 1)
