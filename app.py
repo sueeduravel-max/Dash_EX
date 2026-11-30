@@ -1315,11 +1315,6 @@ elif seccion == "Objetivo 3":
     with open("simulacion_rfid_operario.html", encoding="utf-8") as f:
         html_sim = f.read().replace("__DATOS__", json.dumps(datos_sim, ensure_ascii=False))
     bloque_html(html_sim, 640)
-    st.subheader("Simulación 3D: ruta del conductor con cámara de cabina")
-    datos_ruta = {"estandar": o["estandar"], "costo": numero("OBJ4", "J8")}
-    with open("simulacion_ruta_conductor.html", encoding="utf-8") as f:
-        html_ruta = f.read().replace("__DATOS__", json.dumps(datos_ruta, ensure_ascii=False))
-    bloque_html(html_ruta, 680)
     calculo_objetivo(o["n"])
     pie_objetivo(o)
 
@@ -1365,6 +1360,17 @@ elif seccion == "Objetivo 4":
                                   "Responsable": "I", "Frecuencia": "K"})
     st.dataframe(plan, width="stretch", hide_index=True)
     ver_tabla(cum, "cumplimiento_pedidos")
+    st.subheader("Simulación 3D: despacho de pedidos con EDD")
+    datos_sim = {"as_is": o["as_is"], "estandar": o["estandar"], "to_be": o["to_be"],
+                 "costo": numero("OBJ4", "J8"), "plan": list(plan["Actividad"])}
+    with open("simulacion_despacho_edd.html", encoding="utf-8") as f:
+        html_sim = f.read().replace("__DATOS__", json.dumps(datos_sim, ensure_ascii=False))
+    bloque_html(html_sim, 640)
+    st.subheader("Simulación 3D: ruta del conductor con cámara de cabina")
+    datos_ruta = {"estandar": o["estandar"], "costo": numero("OBJ4", "J8")}
+    with open("simulacion_ruta_conductor.html", encoding="utf-8") as f:
+        html_ruta = f.read().replace("__DATOS__", json.dumps(datos_ruta, ensure_ascii=False))
+    bloque_html(html_ruta, 680)
     calculo_objetivo(o["n"])
     pie_objetivo(o)
 elif seccion == "Semaforización":
