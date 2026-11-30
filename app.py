@@ -1378,6 +1378,29 @@ elif seccion == "Semaforización":
     semaforo_editable.mostrar(CTX)
 elif seccion in ns.SECCIONES_NUEVAS:
     ns.mostrar(seccion, CTX)
+    if seccion == "Base de datos":
+        st.divider()
+        st.subheader("Descargar el Excel")
+        st.caption("Archivo de trabajo con todos los cálculos del proyecto.")
+        st.markdown("""
+<style>
+.st-key-dl_excel button {
+  background: transparent !important; border: 2px solid #FFC800 !important; border-radius: 999px;
+  padding: .6rem 2rem; box-shadow: 0 0 10px rgba(255,200,0,.45);
+  transition: box-shadow .25s ease, transform .25s ease;
+}
+.st-key-dl_excel button p { color: #ffffff !important; font-weight: 600; letter-spacing: .08em; }
+.st-key-dl_excel button:hover { box-shadow: 0 0 24px rgba(255,200,0,.85); transform: translateY(-2px); }
+</style>
+""", unsafe_allow_html=True)
+        with open(ARCHIVO_EXCEL, "rb") as f:
+            st.download_button(
+                "⬇ Descargar Elaborado para Dashboard.xlsx",
+                data=f.read(),
+                file_name="Elaborado para Dashboard.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                key="dl_excel",
+            )
 # ---------- Navegación: Anterior / Siguiente ----------
 def ir_a(destino):
     st.session_state.seccion_radio = destino
