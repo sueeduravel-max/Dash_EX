@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulación 3D · Operario con lector RFID</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B0E14;--pn:rgba(16,20,28,.88);--ac:#FFC800;--tx:#F2EDE3;--mu:#9AA3B2;--ro:#E5484D;--ve:#22C55E}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:Inter,'Segoe UI',sans-serif;overflow:hidden}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#c:active{cursor:grabbing}
+.p{position:absolute;background:var(--pn);border:1px solid rgba(255,200,0,.25);border-radius:14px;padding:14px 16px;backdrop-filter:blur(6px)}
+.k{color:var(--ac);letter-spacing:.26em;text-transform:uppercase;font-size:.62rem;font-weight:700}
+h1{font:400 1.7rem/1.1 'Instrument Serif',Georgia,serif;margin:3px 0 10px}
+#t{top:14px;left:14px;width:280px}
+#s{top:14px;right:14px;width:290px}
+#b{bottom:14px;left:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:600 .78rem Inter,sans-serif;color:var(--tx);background:transparent;border:1px solid rgba(255,200,0,.45);border-radius:999px;padding:7px 14px;cursor:pointer}
+button.on{background:var(--ac);color:#0E1117;border-color:var(--ac)}
+button:hover{border-color:var(--ac)}
+.m{display:flex;gap:6px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.g div{background:#0B0E14;border-radius:10px;padding:8px 10px}
+.g b{display:block;font:400 1.6rem/1 'Instrument Serif',Georgia,serif}
+.g small{color:var(--mu);font-size:.62rem;letter-spacing:.14em;text-transform:uppercase}
+.bar{position:relative;height:12px;border-radius:99px;background:#222836;margin:10px 0 4px;overflow:visible}
+#f{height:100%;border-radius:99px;width:0;background:var(--ro);transition:width .3s,background .3s}
+#e{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff}
+.n{color:var(--mu);font-size:.72rem;line-height:1.45}
+.r{display:flex;justify-content:space-between;font-size:.75rem;color:var(--mu);padding:2px 0}
+.r b{color:var(--tx);font-weight:600}
+label{font-size:.72rem;color:var(--mu)}
+input[type=range]{accent-color:#FFC800;width:90px;vertical-align:middle}
+#a{position:absolute;left:50%;top:18px;transform:translateX(-50%);padding:6px 16px;border-radius:99px;font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;background:var(--pn);border:1px solid #fff3}
+@media(max-width:760px){#s{width:220px}#t{width:200px}h1{font-size:1.3rem}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="a">—</div><div id="bub" style="position:absolute;transform:translate(-50%,-100%);padding:5px 12px;border-radius:10px;font-size:.78rem;font-weight:700;background:var(--pn);border:1px solid #fff3;opacity:0;transition:opacity .2s;pointer-events:none"></div>
+<div class="p" id="t"><div class="k">Objetivo 3 · Simulación 3D</div><h1>Operario con lector RFID</h1>
+<div class="m"><button id="bA">As-Is · planilla manual</button><button id="bT" class="on">To-Be · RFID</button></div>
+<p class="n" style="margin:10px 0 0">Arrastra para girar · rueda para acercar. Un operario escanea cada caja que pasa por la cinta: el sistema la registra… o no.</p></div>
+<div class="p" id="s"><div class="k">Confiabilidad del inventario</div>
+<div class="g"><div><b id="vF">0</b><small>Cajas físicas</small></div><div><b id="vS">0</b><small>En sistema</small></div></div>
+<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="n">Confiabilidad simulada</span><b id="vR" style="font:400 1.9rem 'Instrument Serif',serif">—</b></div>
+<div class="bar"><div id="f"></div><div id="e"></div></div>
+<div class="n" id="ref"></div>
+<hr style="border:0;border-top:1px solid #fff2;margin:12px 0 8px"><div class="k" style="margin-bottom:6px">Inversión RFID</div><div id="cp"></div></div>
+<div class="p" id="b"><button id="bP">Pausar</button><button id="bR">Reiniciar</button><label>Velocidad <input id="sp" type="range" min="0.5" max="3" step="0.25" value="1"></label></div>
+<script id="datos" type="application/json">__DATOS__</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ---------- Datos (los inyecta Streamlit desde el Excel; si no, valores del Excel por defecto) ----------
+let D={as_is:.6892,estandar:.95,to_be:.9653,inversion:7912,comp:[
+ {n:"Etiquetas pasivas",c:672},{n:"Lector RFID portátil",c:2500},{n:"Middleware (licencia)",c:1200},
+ {n:"WMS módulo Pyme",c:2740},{n:"Implementación",c:800}]};
+try{D=Object.assign(D,JSON.parse(document.getElementById('datos').textContent))}catch(e){}
+const P=v=>(v*100).toFixed(1)+'%', $=id=>document.getElementById(id);
+$('ref').innerHTML=`Estándar ${P(D.estandar)} · As-Is ${P(D.as_is)} · To-Be ${P(D.to_be)}<br>La probabilidad de error de cada caja sale del Excel.`;
+$('e').style.left=D.estandar*100+'%';
+$('cp').innerHTML=D.comp.map(x=>`<div class="r"><span>${x.n}</span><b>S/ ${Math.round(x.c).toLocaleString('es-PE')}</b></div>`).join('')
+ +`<div class="r" style="border-top:1px solid #fff2;margin-top:4px;padding-top:5px"><span>Total</span><b style="color:#FFC800">S/ ${Math.round(D.inversion).toLocaleString('es-PE')}</b></div>`;
+
+// ---------- Escena ----------
+const cv=$('c'),ren=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x0B0E14);sc.fog=new THREE.Fog(0x0B0E14,34,80);
+const cam=new THREE.PerspectiveCamera(45,1,.1,200);
+sc.add(new THREE.AmbientLight(0xffffff,.65));
+const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(8,18,10);sc.add(dl);
+const mat=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7,metalness:.1},o));
+function box(w,h,d,c,x,y,z,o){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c,o));m.position.set(x,y,z);sc.add(m);return m}
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(90,50),mat(0x121722));fl.rotation.x=-Math.PI/2;sc.add(fl);
+const gr=new THREE.GridHelper(90,45,0x2a3142,0x1a2030);gr.position.y=.01;sc.add(gr);
+// cinta transportadora
+box(36,.5,3.2,0x252b3a,0,.45,0);box(36,.12,.18,0xFFC800,0,.76,1.6);box(36,.12,.18,0xFFC800,0,.76,-1.6);
+// estanterías
+const cart=0xB8895A;
+for(const s of[-1,1])for(let x=-16;x<=16;x+=4){
+  for(const dz of[-1.3,1.3])box(.2,6,.2,0x3B82F6,x,3,s*9+dz);
+  for(let l=0;l<3;l++){box(3.6,.15,3,0x30384a,x+0,1.2+l*2,s*9);
+    if(Math.random()>.2)box(1.5+Math.random()*.9,1.1,1.6,cart,x-.6,1.85+l*2,s*9,{roughness:.9});
+    if(Math.random()>.45)box(1,.9,1.5,0xA67B4F,x+1,1.75+l*2,s*9,{roughness:.9});}}
+// ---------- Operario (mira hacia la cinta, de frente a la cámara) ----------
+const W=new THREE.Group();W.position.set(0,0,-3.3);sc.add(W);
+function parte(g,w,hh,d,c,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,hh,d),mat(c));m.position.set(x,y,z);g.add(m);return m}
+parte(W,.34,1.5,.4,0x2B3548,-.24,.75,0);parte(W,.34,1.5,.4,0x2B3548,.24,.75,0);       // piernas
+parte(W,.38,.2,.6,0x111111,-.24,.1,.1);parte(W,.38,.2,.6,0x111111,.24,.1,.1);        // botas
+const torso=parte(W,1,1.35,.55,0xFF8A00,0,2.2,0);                                     // chaleco naranja
+parte(W,1.02,.14,.57,0xE8E8E8,0,1.95,0);parte(W,1.02,.14,.57,0xE8E8E8,0,2.45,0);     // cintas reflectivas
+const cab=new THREE.Group();cab.position.set(0,3.25,0);W.add(cab);
+const cara=new THREE.Mesh(new THREE.SphereGeometry(.32,20,16),mat(0xD9A87C));cab.add(cara);
+const casco=new THREE.Mesh(new THREE.SphereGeometry(.37,20,12,0,Math.PI*2,0,Math.PI/2),mat(0xFFC800));casco.position.y=.05;cab.add(casco);
+parte(cab,.5,.05,.3,0xFFC800,0,.05,.3);
+parte(W,.26,1,.26,0xFF8A00,-.64,2.2,0);                                              // brazo izquierdo
+const brazo=new THREE.Group();brazo.position.set(.64,2.75,0);W.add(brazo);         // brazo derecho (articulado)
+parte(brazo,.26,1,.26,0xFF8A00,0,-.5,0);parte(brazo,.22,.22,.22,0xD9A87C,0,-1.05,0);
+const lector=new THREE.Group();lector.position.set(0,-1.2,.05);brazo.add(lector);   // lector RFID portátil
+parte(lector,.24,.6,.14,0x1b1f2a,0,0,0);parte(lector,.34,.14,.26,0x2b3140,0,-.34,.04);
+const pant=parte(lector,.18,.2,.02,0x22C55E,0,.08,.08);pant.material=new THREE.MeshBasicMaterial({color:0x22C55E});
+const tabla=new THREE.Group();tabla.position.set(0,-1.15,.2);brazo.add(tabla);      // planilla (As-Is)
+parte(tabla,.62,.8,.04,0x8a6a3f,0,0,0);parte(tabla,.54,.7,.02,0xF2EDE3,0,0,.03);parte(tabla,.03,.5,.03,0x3B82F6,.34,0,.05);
+const haz=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1,8).rotateX(Math.PI/2).translate(0,0,.5),new THREE.MeshBasicMaterial({color:0x22C55E,transparent:true,opacity:.85}));
+haz.visible=false;sc.add(haz);
+const _v=new THREE.Vector3();let ultima=null;
+
+// ---------- Cajas ----------
+const gBox=new THREE.BoxGeometry(1.5,1.2,1.5),gTag=new THREE.BoxGeometry(.5,.03,.5);
+let msg='',cajas=[],st,mode='to',vel=1,pausa=false,tSpawn=0,flash=0,flashC=0x22C55E;
+function reset(){cajas.forEach(c=>sc.remove(c.g));cajas=[];st={f:0,s:0};tSpawn=0;flash=0;hud()}
+function spawn(){
+  const g=new THREE.Group(),m=new THREE.Mesh(gBox,mat(cart,{roughness:.9})),tg=new THREE.Mesh(gTag,new THREE.MeshBasicMaterial({color:0xffffff}));
+  tg.position.y=.62;g.add(m);g.add(tg);g.position.set(-17,1.35,0);sc.add(g);cajas.push({g,m,tg,ok:null});
+}
+function pasa(c){
+  const err=1-(mode==='to'?D.to_be:D.as_is),ok=Math.random()>err;
+  st.f++;if(ok)st.s++;c.ok=ok;msg=ok?(mode==='to'?'✔ Leído por RFID':'✔ Anotado'):(mode==='to'?'✖ No leyó la etiqueta':'✖ Se le pasó');
+  if(ok){c.tg.material.color.setHex(0x22C55E);flashC=0x22C55E}
+  else{c.m.material.color.setHex(0xE5484D);c.m.material.emissive=new THREE.Color(0x5a1015);c.tg.material.color.setHex(0xE5484D);flashC=0xE5484D}
+  flash=1;hud();
+}
+function hud(){
+  $('vF').textContent=st.f;$('vS').textContent=st.s;
+  const r=st.f?st.s/st.f:null;$('vR').textContent=r===null?'—':P(r);
+  $('f').style.width=(r?r*100:0)+'%';$('f').style.background=r===null?'#E5484D':(r>=D.estandar?'#22C55E':(r>=D.estandar-.1?'#FFC800':'#E5484D'));
+}
+function modo(m){mode=m;$('bA').classList.toggle('on',m==='as');$('bT').classList.toggle('on',m==='to');
+  $('a').textContent=m==='to'?'Lector RFID portátil · lectura automática':'Planilla manual · el operario anota a mano';
+  $('a').style.color=m==='to'?'#22C55E':'#E5484D';lector.visible=m==='to';tabla.visible=m==='as';reset()}
+$('bA').onclick=()=>modo('as');$('bT').onclick=()=>modo('to');$('bR').onclick=reset;
+$('bP').onclick=()=>{pausa=!pausa;$('bP').textContent=pausa?'Reanudar':'Pausar'};
+$('sp').oninput=e=>vel=+e.target.value;
+
+// ---------- Cámara (arrastrar / rueda) ----------
+let th=-.35,ph=1.05,rd=22,drag=false,lx=0,ly=0;
+cv.onpointerdown=e=>{drag=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId)};
+cv.onpointerup=()=>drag=false;
+cv.onpointermove=e=>{if(!drag)return;th-=(e.clientX-lx)*.006;ph=Math.min(1.45,Math.max(.35,ph-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY};
+cv.onwheel=e=>{e.preventDefault();rd=Math.min(50,Math.max(14,rd+e.deltaY*.02))};
+function size(){const w=innerWidth,h=innerHeight;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+
+// ---------- Bucle ----------
+const clk=new THREE.Clock();
+function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clk.getDelta(),.05);
+  if(!pausa){
+    tSpawn+=dt*vel;if(tSpawn>1.5){tSpawn=0;spawn()}
+    for(let i=cajas.length-1;i>=0;i--){const c=cajas[i];c.g.position.x+=dt*vel*3;
+      if(c.ok===null&&c.g.position.x>=-.6){pasa(c);ultima=c}
+      if(c.g.position.x>17){sc.remove(c.g);cajas.splice(i,1)}}
+    flash=Math.max(0,flash-dt*2.2);
+  }
+  const cerca=cajas.some(c=>c.g.position.x>-3.2&&c.g.position.x<1.6),t=clk.elapsedTime;
+  const obj=cerca?-1.3:-.25;brazo.rotation.x+=(obj-brazo.rotation.x)*Math.min(1,dt*8);
+  brazo.rotation.z=cerca?-.15+Math.sin(t*9)*.05*(mode==='as'?1:0):0;
+  cab.rotation.x=mode==='as'?.35:0;W.position.y=Math.sin(t*2)*.03;
+  if(flash>0&&ultima&&mode==='to'){lector.getWorldPosition(_v);haz.position.copy(_v);haz.lookAt(ultima.g.position);
+    haz.scale.z=_v.distanceTo(ultima.g.position);haz.material.color.setHex(flashC);haz.visible=true}else haz.visible=false;
+  pant.material.color.setHex(flash>0?flashC:0x22C55E);
+  const bb=$('bub'),pv=new THREE.Vector3(0,4.4,-3.3).project(cam);
+  bb.style.left=(pv.x*.5+.5)*innerWidth+'px';bb.style.top=(-pv.y*.5+.5)*innerHeight+'px';
+  bb.textContent=msg;bb.style.color=flashC===0x22C55E?'#22C55E':'#E5484D';bb.style.opacity=flash>.05?1:0;
+  cam.position.set(rd*Math.sin(ph)*Math.sin(th),rd*Math.cos(ph)+1,rd*Math.sin(ph)*Math.cos(th));cam.lookAt(0,2,-.8);
+  ren.render(sc,cam);
+}
+modo('to');loop();
+</script></body></html>

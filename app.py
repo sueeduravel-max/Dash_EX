@@ -1262,7 +1262,7 @@ elif seccion == "Objetivo 2":
                              name="Emisión de pedido",
                              marker=dict(size=13, color="#3B82F6", symbol="diamond")))
     fig.add_trace(go.Scatter(x=rec["Día"], y=rec["Inventario en mano"], mode="markers",
-                             name="Recepción de pedido",
+                             name="Recepción de pedido",         
                              marker=dict(size=13, color="#22C55E", symbol="triangle-up")))
     fig.update_layout(height=430, xaxis_title="Tiempo (días)",
                       yaxis_title="Nivel de inventario (unidades)",
@@ -1308,6 +1308,13 @@ elif seccion == "Objetivo 3":
         st.plotly_chart(fig, width="stretch")
         st.caption(f"Inversión total estimada: S/ {numero('OBJ3', 'P114'):,.0f}")
     ver_tabla(ambos.drop(columns=["Error", "Confiabilidad"]), "exactitud_inventarios")
+    st.subheader("Simulación 3D: operario con lector RFID")
+    datos_sim = {"as_is": o["as_is"], "estandar": o["estandar"], "to_be": o["to_be"],
+                 "inversion": numero("OBJ3", "P114"),
+                 "comp": [{"n": r["Componente"], "c": r["Costo total (S/)"]} for _, r in costos.iterrows()]}
+    with open("simulacion_rfid_operario.html", encoding="utf-8") as f:
+        html_sim = f.read().replace("__DATOS__", json.dumps(datos_sim, ensure_ascii=False))
+    bloque_html(html_sim, 640)
     calculo_objetivo(o["n"])
     pie_objetivo(o)
 
